@@ -246,7 +246,7 @@
 
   <section id="new">
     <h2><span data-t="newTitle"></span> <span class="px" style="color:var(--violet)" data-ver></span></h2>
-    <div class="box news"><ul><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li><li data-t="n4"></li><li data-t="n5"></li></ul></div>
+    <div class="box news"><ul><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li><li data-t="n4"></li><li data-t="n5"></li><li data-t="n6"></li></ul></div>
   </section>
 
   <section id="install">
@@ -266,7 +266,7 @@
         <pre id="log"></pre>
         <div class="doors">
           <a class="door" href="../editor/" data-t="editor"></a>
-          <a class="door" href="../editor/sloop-editor.html" download="sloop-editor-1.0.1.html" data-t="edOffline"></a>
+          <a class="door" href="../editor/sloop-editor.html" download="sloop-editor-1.0.2.html" data-t="edOffline"></a>
           <button id="app" class="door" hidden data-t="appInstall"></button>
           <a class="door" href="https://github.com/henribon/bonbloop" target="_blank" rel="noopener" data-t="source"></a>
         </div>
@@ -684,6 +684,7 @@ const TEXT = {
     n3: "CLIP はソフト・クリッパーの画面：伝達カーブ、シーリング、IN / OUT メーター。OCT− + OCT+ でエフェクトを初期値に",
     n4: "LOAD と NEW はすぐに保存：直後に電源を切っても、そのプロジェクトで起動",
     n5: "1.0.1：新しいロゴ — BON、マゼランペンギンのピクセルアート、BLOOP を縦に。FM-1 の起動画面にも",
+    n6: "1.0.2：自分のサンプルがシンセ・トラックの PRESETS リストに（スロット名で）。ドラム・キットは KIT リストだけに",
     instTitle: "インストール", instSub: "ブラウザから、USB で。プロジェクトはそのまま残ります（念のため、先にエディタでバックアップを）。",
     s1: "FM-1 をパソコンに USB で直接つなぐ（データ通信用のケーブル）。",
     s2: "このページを Chrome か Edge で開き、MIDI（SysEx）の使用を許可する。",
@@ -755,6 +756,7 @@ const TEXT = {
     n3: "CLIP drawn as a soft clipper (transfer curve, ceiling, IN / OUT meters); OCT− + OCT+ resets an effect",
     n4: "A LOAD or a NEW is kept at once: switched off right after, it comes back",
     n5: "1.0.1: a new logo, BON over a Magellanic penguin in pixel art over BLOOP, on the FM-1's boot screen too",
+    n6: "1.0.2: your own samples in the synth tracks' PRESETS list, by their names; your drum kits stay in the KIT list",
     instTitle: "Install", instSub: "From the browser, over USB. Your projects stay on the FM-1 (back them up with the editor first, to be safe).",
     s1: "Plug the FM-1 straight into the computer by USB (a data cable).",
     s2: "Open this page in Chrome or Edge and allow MIDI (SysEx) when asked.",
@@ -820,7 +822,7 @@ const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textCont
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = {"version": "1.0.1", "product": "FM-1_962", "pkg": "../../firmware/bonbloop-1.0.1.fwsc", "sha256": "f4ebc3637aecce1f6db01635ffc1b27167ede1cca23bec6e5c634af5dc885222"};
+const meta = {"version": "1.0.2", "product": "FM-1_962", "pkg": "../../firmware/bonbloop-1.0.2.fwsc", "sha256": "8ee1442e1d83f2c03438173fa5c8f7442d13dbee4969c7bc7171dd21286d26ef"};
 document.querySelectorAll("[data-ver]").forEach((e) => { e.textContent = meta.version; });   /* (the version on the page) */
 
 let writing = false;
