@@ -21,6 +21,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
 #define NENGINES (13 + FELUCCA_SLICE)
+#define ENGI_SAMPLE 4u           /* (BONBLOOP 1.0.2) SAMPLE: the user sample slots in the PRESETS list (ui.c smp_go_to) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u

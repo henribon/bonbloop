@@ -16,6 +16,15 @@ cima, com a sua própria cara:
 
 Licença: GPL-3.0-only, como o SLOOP e o Felucca (ver `LICENSE` e `LICENSING.md`).
 
+**Versão 1.0.2** — **os seus samples entram na lista PRESETS** das trilhas de synth (1 a 3). Depois dos seus presets
+de usuário vem um item para cada slot (USR1 a USR4) que tem um instrumento, com o nome que você deu no editor
+(ex.: "USR1 MEUPAD"). Escolheu, a trilha vira SAMPLE tocando aquele slot, com o som segurado enquanto a tecla estiver
+apertada; a tela mostra o nome do sample. Dá para pôr nos favoritos, guardar como preset de usuário e chamar por
+Program Change. O editor agora **marca o que envia**: a página **Samples** (arquivos ou CHOP) marca **instrumento**, a
+página **Drum kit** marca **kit**. Um instrumento não aparece mais na lista de kits da bateria (o knob KIT pula ele, e
+pula o USR3+4 se um dos dois tiver instrumento). Slots enviados antes da 1.0.2 não têm marca e aparecem nas duas
+listas: envie de novo pelo editor para cada um ir para o seu lugar.
+
 **Versão 1.0.1** — o **logo do BONBLOOP** ganhou um **pinguim-de-Magalhães** em pixel art, a cabeça de lado, ao lado
 do BON / BLOOP: na **tela de boot** do FM-1 (o pinguim grande, BON / BLOOP embaixo), no site, no editor, no ícone do
 app e nas imagens de divulgação. E o "P" do BLOOP, que saía cortado no logo do site e do editor, aparece inteiro.
@@ -602,7 +611,7 @@ python tools/build_windows.py --distro Ubuntu --toolchain /root/.jieli/toolchain
 python tools/fm1_install.py build/felucca.fwsc
 ```
 
-Tamanho do 1.0.1: 577.868 de 581.564 bytes de flash (3,6 KB livres; o pinguim da tela de boot ocupa 385 bytes; para caber, o desenho de texto ficou só com o
+Tamanho do 1.0.2: 578.096 de 581.564 bytes de flash (3,4 KB livres; o pinguim da tela de boot ocupa 385 bytes; para caber, o desenho de texto ficou só com o
 caminho de 1 bit, a Pixelify Sans, 1 bit por pixel, ocupa bem menos que a Terminus; o estado da bateria começa
 zerado, sem ocupar flash com o valor inicial; uma paleta só; e sem o estilo do barquinho); RAM 60.924 de 98.304
 bytes, pool igual ao do SLOOP.

@@ -35,6 +35,24 @@ static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGH
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
 static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
 #define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
+/* (BONBLOOP 1.0.2) a sample slot holding an instrument (the editor's Samples page, CHOP: eng_sample.c SMP_KIND_INST) is
+ * no kit: the KIT knob steps over it (and over USR3+4 if either of the two holds one); it is in the synth tracks' PRESETS
+ * list. An empty slot, a kit and a slot an older editor wrote stay, as before */
+static int drum_kit_inst(uint32_t k) { return usr_nz[k] && usr_kind[k] == SMP_KIND_INST; }
+static int16_t drum_kit_step(int32_t s)                    /* the drum track's kit s detents on, clamped at both ends */
+{
+    int32_t k = (int32_t)drum_kit(), j, d;
+    for (; s; s -= d, k = j) {
+        d = s > 0 ? 1 : -1;
+        for (j = k + d; j >= (int32_t)DRUM_USR && j <= (int32_t)DRUM_PAIR &&
+                        (j < (int32_t)DRUM_PAIR ? drum_kit_inst((uint32_t)j - DRUM_USR) : drum_kit_inst(2) || drum_kit_inst(3));
+             j += d)
+            ;
+        if (j < 0 || j >= (int32_t)DRUM_KITS)
+            break;
+    }
+    return (int16_t)k;
+}
 
 static struct {
     voice_t v[NDRUM];

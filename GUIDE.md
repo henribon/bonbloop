@@ -1060,10 +1060,14 @@ The computer or phone sees each setting as a slightly different device and may s
 
 The FM-1 has **four sample slots**, **USR1–USR4**, of about **7.4 s** each (22 kHz mono). A slot holds either:
 
-- **an instrument**, played by a synth track: engine **SAMPLE**, **SET = USR1 … USR4** (or the GRAIN engine's SRC), or
+- **an instrument**, played by a synth track: it is in the **PRESETS** list (engine **SAMPLE**, **SET = USR1 … USR4**; or the GRAIN engine's SRC), or
 - **a drum kit**, played by the drum track: **KIT = USR1 … USR4**, or **USR3+4**, one big kit of about **15 s** over two slots.
 
 A good setup: USR1 and USR2 as instruments, a big kit on USR3+4. You fill the slots from the web editor.
+
+**Your samples in PRESETS (BONBLOOP 1.0.2).** On a synth track (1–3), the **PRESETS** list ends with your samples, after your user presets: one entry per slot that holds an instrument, shown as **USR1** and the name you gave it in the editor. Pick it (PRESETS on HOME, or the PRESETS page) and the track plays that slot: engine SAMPLE, SET = that slot, held for as long as the key (SUSTAIN full), at its own level. The screen shows the slot's name. Like any sound, add it to your favourites (PRESETS page, KNOB 4) or store it as a user preset with your own envelope and effects. MIDI Program Change reaches it too: your samples come after the user presets.
+
+The editor marks what it sends: the **Samples** page (files or CHOP) an instrument, the **Drum kit** page a kit. An instrument is only in PRESETS: the drum track's KIT knob steps over it (and over USR3+4 when either of the two holds one). A kit is only in the KIT list. A slot sent before 1.0.2 (or with `tools/fm1_sample_upload.py`) is not marked and shows in both lists; send it again from the editor to put it in its place.
 
 ### An instrument (editor → Samples)
 
@@ -1071,7 +1075,7 @@ A good setup: USR1 and USR2 as instruments, a big kit on USR3+4. You fill the sl
 2. **Make the sound**, one of two ways:
    - **From files (one note per file):** drop up to 16 WAV files (any rate, mono or stereo). Each plays at its own note, the keys between play the nearest one, pitched. The note is read from the file name (`KEYS_C4.wav`, C4 = 60) or set in the list; a keyboard picture shows which keys play which file; ▶ plays a file; the meter shows the time used. Each file has a **Gain** (0 to −24 dB, 2.6); **Match levels** sets them so every file is heard at the same level (the loud ones turned down: every file comes in at full scale), then adjust by ear. **Loop** (2.7), for each file: **ONE SHOT** (plays once to the end, as before), **LOOP** (the whole file again and again while the key is held; let go, it ends its round) or **LOOP+TAIL** (the start plays, then the part between **Loop start** and **Loop end** again and again while the key is held; let go, the rest of the file, the tail, plays to the end). A short sample becomes a sound you can hold: a pad, a string, a voice, an organ. Set the points on the file's wave (the loop is lit); when you let go of a slider the point moves to the nearest zero crossing, so the loop does not click. Hold ▶ to hear it as the FM-1 plays it, let go for the tail. A WAV that has its own loop (set in a sample editor: its *smpl* chunk) comes in as LOOP+TAIL with its points. It takes no extra memory. The SAMPLE engine's **LOOP** (EDIT 1, KNOB 4) still turns loops off for the whole set. The release (ENV) still ends the note: set REL long enough to hear the tail. On SLOOP 2.6 such a file loops until the release ends it.
    - **Chop a recording** (CHOP): open or drop a recording (WAV, MP3, AIFF…) and cut it into up to 16 chops, one per key.
-3. **Send it and play it:** name it, **Send to USRn**, then **Play this slot on track 1, 2 or 3**: that track switches to SAMPLE with SET = USRn.
+3. **Send it and play it:** name it, **Send to USRn**, then **Play this slot on track 1, 2 or 3**: that track switches to SAMPLE with SET = USRn. On the FM-1 it is also at the end of the synth tracks' **PRESETS** list, by its name.
 
 **CHOP** in detail:
 

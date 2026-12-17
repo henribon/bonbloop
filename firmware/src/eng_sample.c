@@ -48,16 +48,22 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
+/* (BONBLOOP 1.0.2) what the editor made a slot: the header's byte 7 (0 before 1.0.2). A kit (the DRUM KIT page) is the drum
+ * track's KIT list only, an instrument (the Samples page, CHOP) the synth tracks' PRESETS list only (ui.c smp_listed);
+ * a slot not marked (an older editor, fm1_sample_upload.py) is in both */
+#define SMP_KIND_KIT 1u
+#define SMP_KIND_INST 2u
 typedef struct {
     uint32_t magic;
     uint16_t version;
-    uint8_t nz, rsv;
+    uint8_t nz, kind;
     char name[8];
     uint32_t data_len, crc, rsv2[2];
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
 static uint8_t usr_nz[SMP_USER_SLOTS];
+static uint8_t usr_kind[SMP_USER_SLOTS];            /* (1.0.2) the header's kind, as read */
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
 
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
@@ -100,6 +106,7 @@ static void smp_user_scan(uint32_t k)
     fm1_irq_off();
     for (i = 0; i < h->nz; i++)
         usr_zone[k][i] = zs[i];
+    usr_kind[k] = h->kind;
     usr_nz[k] = h->nz;
     fm1_irq_on();
     slc_user_scan(k, 1);

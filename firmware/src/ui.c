@@ -3,7 +3,7 @@
 /* Felucca user interface. Four columns map to KNOB 1..4. Rendering is lazy:
  * every element remembers what it last drew and is redrawn only on change. */
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "BONBLOOP 1.0.1"  /* SLOOP 2.8.5 + the SYNTH MODE (3 oscillators, wavetables, FX), for the FM-1 (based on SLOOP and Felucca) */
+#define FELUCCA_VERSION "BONBLOOP 1.0.2"  /* SLOOP 2.8.5 + the SYNTH MODE (3 oscillators, wavetables, FX), for the FM-1 (based on SLOOP and Felucca) */
 #endif
 static void project_save(uint32_t slot);
 static void arrangement_save(void);
@@ -879,6 +879,59 @@ UI_SMALL static void bank_resolve(void)
     }
     bank_ready = 1;
 }
+
+/* (BONBLOOP 1.0.2) your samples: the sample slots USR1..USR4 that hold an instrument (or a slot not marked, from an older
+ * editor) close the list, after the user presets, by the slot's name. One loads SAMPLE playing that slot (smp_go_to). A
+ * slot the editor's DRUM KIT page wrote is the drum track's (drums.c drum_kit_step) */
+#define BASE_SMP (NENGINES + 1u)                     /* base_at: a sample slot, *k the slot */
+UI_SMALL static int smp_listed(uint32_t k) { return k < SMP_USER_SLOTS && usr_nz[k] && usr_kind[k] != SMP_KIND_KIT; }
+UI_SMALL static uint32_t smp_rank(uint32_t k)                 /* the listed slots before slot k (SMP_USER_SLOTS: all) */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < k && i < SMP_USER_SLOTS; i++)
+        n += (uint32_t)smp_listed(i);
+    return n;
+}
+UI_SMALL static uint32_t smp_of(const track_t *t)             /* the listed slot the track's SAMPLE plays, else SMP_USER_SLOTS */
+{
+    uint32_t k = (uint32_t)(t->p[P_E0] - SMP_NSETS);
+    return !is_drum(t) && t->eng_req == ENGI_SAMPLE && smp_listed(k) ? k : SMP_USER_SLOTS;
+}
+UI_SMALL static void smp_name(uint32_t k, char *b)            /* the name the editor gave slot k (else USRn), b holds 13 */
+{
+    const char *s = ((const smp_user_hdr_t *)smp_user_xip(k))->name;
+    uint32_t i;
+    for (i = 0; i < 8u && s[i] >= ' ' && s[i] <= '~'; i++)
+        b[i] = s[i];
+    b[i] = 0;
+    if (!i)
+        str_cpy(b, SMP_ALL_NAMES[SMP_NSETS + k], 13);
+}
+/* a synth track's sound by name, b holds 13: its user preset's, its sample slot's, its engine preset's */
+UI_SMALL static void snd_name(const track_t *t, char *b)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    uint32_t k = smp_of(t);
+    if (user_of(t) < UP_SLOTS)
+        up_name(user_of(t), b);
+    else if (k < SMP_USER_SLOTS)
+        smp_name(k, b);
+    else
+        str_cpy(b, e->npresets ? e->presets[t->preset % e->npresets].name : e->name, 13);
+}
+/* a slot into track t: SAMPLE on it (the engine's first preset under it: LOOP on, CUT open, no crush), held for as long as
+ * the key (SUSTAIN full) and at its own level (no trim) */
+UI_SMALL static void smp_go_to(track_t *t, uint32_t k)
+{
+    set_engine_of(t, ENGI_SAMPLE);
+    t->p[P_E0] = (int16_t)(SMP_NSETS + k);
+    t->p[P_SUS] = 127;
+    t->p[P_REL] = 30;
+    t->p[P_ED_FX] = 0;
+    ui.force = 1;
+}
+UI_SMALL static uint32_t base_total(void) { return NBANK + up_count() + smp_rank(SMP_USER_SLOTS); }
+
 UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of the selected track's preset (no favourites) */
 {
     uint32_t i, cur = 0;
@@ -889,17 +942,26 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
             cur = i;
     if (user_of(TSEL) < UP_SLOTS)
         cur = NBANK + up_rank(user_of(TSEL));
-    *total = NBANK + up_count();
+    else if ((i = smp_of(TSEL)) < SMP_USER_SLOTS)
+        cur = NBANK + up_count() + smp_rank(i);
+    *total = base_total();
     return cur;
 }
 
-/* list index n (< total) -> engine, *k its preset; NENGINES = user preset, *k its slot (no favourites) */
+/* list index n (< total) -> engine, *k its preset; NENGINES = user preset, *k its slot; BASE_SMP = a sample slot, *k the
+ * slot (no favourites) */
 UI_SMALL static uint32_t base_at(uint32_t n, uint32_t *k)
 {
     if (!bank_ready)
         bank_resolve();
     if (n >= NBANK) {
-        *k = up_nth(n - NBANK);
+        n -= NBANK;
+        if (n >= up_count()) {
+            for (*k = 0; *k < SMP_USER_SLOTS - 1u && smp_rank(*k + 1u) <= n - up_count(); ++*k)
+                ;
+            return BASE_SMP;
+        }
+        *k = up_nth(n);
         return NENGINES;
     }
     *k = bank_pi[n] == 0xFF ? 0u : bank_pi[n];
@@ -909,10 +971,12 @@ UI_SMALL static const char *base_kind(uint32_t n) { return n < NBANK ? BANK_KIND
 
 /* SLOOP 2.7: favourites (PRESETS page, KNOB 4): up to 16 sounds at the top of the PRESETS list, kept in the FM-1's
  * settings (project.c, the settings' side record). An entry: a factory sound, its BANK index; a user preset, FAV_USER |
- * its slot (an erased one is left out of the list). Program Change keeps the list without them (pc_poll) */
+ * its slot (an erased one is left out of the list); (BONBLOOP 1.0.2) a sample slot, FAV_SMP | the slot (an older firmware
+ * leaves it out). Program Change keeps the list without them (pc_poll) */
 #define FAV_N 16u
 #define FAV_NONE 0xFFFFu
 #define FAV_USER 0x8000u
+#define FAV_SMP 0x4000u
 static uint16_t fav[FAV_N] = {FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE,
                               FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE, FAV_NONE};
 static uint8_t fav_dirty;                            /* changed since the settings were written */
@@ -928,6 +992,9 @@ UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites 
             if (!up_used(f & 0xFFu))
                 continue;
             b[n++] = NBANK + up_rank(f & 0xFFu);
+        } else if (f & FAV_SMP) {
+            if (smp_listed(f & 0xFFu))
+                b[n++] = NBANK + up_count() + smp_rank(f & 0xFFu);
         } else if (f < NBANK) {
             b[n++] = f;
         }
@@ -941,6 +1008,8 @@ UI_SMALL static uint32_t fav_key(void)                        /* the selected tr
         bank_resolve();
     if (user_of(TSEL) < UP_SLOTS)
         return FAV_USER | user_of(TSEL);
+    if ((i = smp_of(TSEL)) < SMP_USER_SLOTS)
+        return FAV_SMP | i;
     for (i = 0; i < NBANK; i++)
         if (BANK[i].e == TSEL->eng_req && bank_pi[i] == TSEL->preset)
             return i;
@@ -1023,7 +1092,7 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
     if (r->gmagic == GUIDE_MAGIC)
         guide_from_word(r->guide);
 }
-/* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
+/* the PRESETS list: the favourites, then every factory sound by kind, then the user presets, then (1.0.2) your samples */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)
 {
     uint32_t b[FAV_N], nf = fav_list(b), cur = base_pos(total);
@@ -1051,12 +1120,16 @@ UI_SMALL static int preset_go_to(track_t *t, uint32_t n)
         return 1;
     if (!bank_ready)
         bank_resolve();
-    total = NBANK + up_count();
+    total = base_total();
     if (n >= total)
         return 1;
     e = base_at(n, &k);                              /* (2.7: the list without the favourites: PC n as before) */
     if (e == NENGINES)
         return up_load_to(t, k);
+    if (e == BASE_SMP) {
+        smp_go_to(t, k);
+        return 0;
+    }
     if (e != t->eng_req)
         set_engine_of(t, e);
     apply_preset_to(t, k);
@@ -1113,6 +1186,12 @@ UI_SMALL static void preset_go(uint32_t n)                    /* load list index
     fav_at = (int8_t)(n < fav_list(b) ? (int32_t)n : -1);
     if (e == NENGINES) {
         up_load(k);
+        return;
+    }
+    if (e == BASE_SMP) {
+        if (TSEL->eng_req != ENGI_SAMPLE)
+            ui_say("ENGINE ", ENGINES[ENGI_SAMPLE]->name);   /* (as select_engine) */
+        smp_go_to(TSEL, k);
         return;
     }
     if (e != TSEL->eng_req)

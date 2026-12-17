@@ -854,6 +854,8 @@ await (async () => {
   ok(zs.length === 3 && b.hdr[6] === 3 && [0, 1, 2].every((j) => { const [lo, hi, root] = hz(j); return lo === hi && hi === root; })
     && [hz(0)[0], hz(1)[0], hz(2)[0]].join() === "36,38,46",
     "drum kit: one zone per pad, lo = hi = root = the lane's note (drums.c LANE_NOTE: KICK 36, SNARE 38, OPEN HAT 46)");
+  ok(b.hdr[7] === 0 && E.buildSlot("KIT", zs, E.SMP.KIT).hdr[7] === 1 && E.buildSlot("PAD", zs, E.SMP.INST).hdr[7] === 2,
+    "slot kind (BONBLOOP 1.0.2, header byte 7): a kit 1, an instrument 2, none 0 (eng_sample.c SMP_KIND_*)");
   const big = Array(16).fill(null).map((_, l) => ({ s: s(30000), fname: l + ".wav", tune: 0, gain: 0, len: 0 }));
   ok(E.kitBytes(big) > 81408 && E.kitFit(big, 81408 - 64) && E.kitBytes(big) <= 81408 - 64 && E.kitBytes(big) > 81408 - 64 - 64,
     "drum kit: FIT shortens the longest pads to fill the slot, no more");

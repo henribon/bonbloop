@@ -270,9 +270,10 @@ def to_int16(x):
     return [max(-32768, min(32767, int(v / pk * 30000))) for v in x]
 
 
-def user_slot(name, zones):
+def user_slot(name, zones, kind=0):
     """zones: [(int16 samples at SLOT_RATE, root, lo or None, hi or None)] -> (header bytes, ADPCM data).
-    Zones without lo/hi split the keyboard between their roots."""
+    Zones without lo/hi split the keyboard between their roots. kind (BONBLOOP 1.0.2, byte 7): 1 a drum kit (the drum
+    track's KIT list only), 2 an instrument (the synth tracks' PRESETS list only), 0 neither (both lists)."""
     zs, data = [], bytearray()
     for s, root, lo, hi in zones:
         adp, st = ima_encode(s, 0)
@@ -291,5 +292,5 @@ def user_slot(name, zones):
     zb = b"".join(struct.pack("<5I2h4B", z["off"], z["n"], z["ls"], z["le"], rate, z["root"] * 16, z["pred"],
                               z["idx"], z["lo"], z["hi"], 0) for z in zs)
     nm = re.sub(r"[^\x20-\x7E]", "", name.upper())[:8].encode().ljust(8, b"\0")
-    hdr = struct.pack("<IHBB8sII8x", 0x504D5346, 1, len(zs), 0, nm, len(data), zlib.crc32(data)) + zb
+    hdr = struct.pack("<IHBB8sII8x", 0x504D5346, 1, len(zs), kind, nm, len(data), zlib.crc32(data)) + zb
     return hdr.ljust(SLOT_HDR_LEN, b"\0"), bytes(data)
