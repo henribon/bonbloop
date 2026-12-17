@@ -656,6 +656,9 @@ UI_SMALL static void graph_browse(void)
         if (e == NENGINES) {                             /* user preset: "U07" and its name */
             up_slot_label(tag, k);
             up_name(k, nm);
+        } else if (e == BASE_SMP) {                      /* (1.0.2) a sample slot: "USR1" and the editor's name */
+            str_cpy(tag, SMP_ALL_NAMES[SMP_NSETS + k], sizeof tag);
+            smp_name(k, nm);
         } else {                                         /* its kind: BASS, KEYS, PAD... */
             str_cpy(tag, preset_kind(n), sizeof tag);
             str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
@@ -738,16 +741,10 @@ UI_SMALL static uint32_t trk_level(uint32_t c)                /* LEVEL 0..127 (t
 
 UI_SMALL static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b holds 13 */
 {
-    const track_t *t = &trk[c];
-    const engine_t *e = ENGINES[t->eng_req % NENGINES];
     if (c == TRK_DRUM)
         str_cpy(b, "DRUM", 13);
-    else if (user_of(t) < UP_SLOTS)
-        up_name(user_of(t), b);
-    else if (e->npresets)
-        str_cpy(b, e->presets[t->preset % e->npresets].name, 13);
     else
-        str_cpy(b, e->name, 13);
+        snd_name(&trk[c], b);
 }
 
 UI_SMALL static void draw_tracks(void)
@@ -1242,10 +1239,8 @@ UI_SMALL static void draw_foot(void)
     pn[0] = 0;
     if (is_drum(t))
         str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
-    else if (user_of(t) < UP_SLOTS)
-        up_name(user_of(t), pn);                       /* a user preset */
-    else if (e->npresets)
-        str_cpy(pn, e->presets[TSEL->preset % e->npresets].name, sizeof pn);
+    else
+        snd_name(t, pn);                               /* a user preset's, a sample slot's (1.0.2), a preset's */
     if (ui.home) {
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */

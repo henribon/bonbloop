@@ -19,6 +19,9 @@
  *   DRUMS   the grid: sound / step / hit / level knobs, GRID <-> KIT
  * then 20000 frames of random use: every draw stays on the screen. */
 #define FELUCCA_ARRANGER 1
+#include <stdint.h>
+static uint32_t host_slots[4u * 0x14000u / 4u];          /* (BONBLOOP 1.0.2) the user sample slots: a RAM image of the flash */
+#define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -142,6 +145,24 @@ static void key(uint32_t k) { fm1_in.notes |= 1u << k; frame(); fm1_in.notes &= 
 static int fails;
 static void check(int ok, const char *what) { printf("ui: %-74s %s\n", what, ok ? "ok" : "FAIL"); fails += !ok; }
 static const char *sub_line(void) { return layer_sub_shown; }   /* the layer's sub line as last drawn (ui_layers.c) */
+/* (BONBLOOP 1.0.2) slot k of the RAM image: one zone of a short tone over the whole keyboard, its name and its kind (0 none,
+ * SMP_KIND_KIT, SMP_KIND_INST), read back as at boot; name 0: the slot erased */
+static void hslot(uint32_t k, const char *name, uint32_t kind)
+{
+    uint8_t *img = (uint8_t *)host_slots + k * SMP_USER_SIZE;
+    smp_user_hdr_t *h = (smp_user_hdr_t *)img;
+    uint32_t j;
+    memset(img, 0, SMP_USER_DATA + 1024u);
+    if (name) {
+        for (j = 0; j < 1024u; j++)
+            img[SMP_USER_DATA + j] = (j / 8u) & 1u ? 0xFFu : 0x77u;
+        h->magic = SMP_USER_MAGIC; h->version = 1; h->nz = 1; h->kind = (uint8_t)kind;
+        memcpy(h->name, name, strlen(name) < 8u ? strlen(name) : 8u);
+        h->data_len = 1024u;
+        h->zone[0].n = 2048u; h->zone[0].le = 2047u; h->zone[0].rate = 0x8000u; h->zone[0].root16 = 60 * 16; h->zone[0].hi = 127;
+    }
+    smp_user_scan(k);
+}
 
 #ifndef UI_PAGES_HARNESS_ONLY                       /* (tests/stress_test.c: the harness, its own main) */
 int main(int argc, char **argv)
@@ -1971,6 +1992,59 @@ int main(int argc, char **argv)
         check(ok, "favourites (2.7): PRESETS page KNOB 4 adds / removes, at the top of the list in order; Program Change as before, Bank Select reaches index 128 (2.7.2)");
         for (k = 0; k < FAV_N; k++) fav[k] = FAV_NONE;
         fav_at = -1; fav_dirty = 0;
+        go_home(); frames(2);
+    }
+    {   /* (BONBLOOP 1.0.2) your samples: a slot the Samples page wrote (an instrument) and one an older editor wrote (not
+         * marked) close the synth tracks' PRESETS list, by name; one loads SAMPLE on that slot, named so on the screen.
+         * A kit (the DRUM KIT page's) is not there; the drum track's KIT knob steps over an instrument */
+        uint32_t total0, total1, cur, k, e, e1 = trk[1].eng_req, p1 = trk[1].preset, e2 = trk[2].eng_req, p2 = trk[2].preset;
+        int16_t kit0 = TDRUM->p[P_E0];
+        char nm[16];
+        int ok = (uintptr_t)host_slots > (uintptr_t)SMP_DATA && (uintptr_t)host_slots - (uintptr_t)SMP_DATA < 0xF0000000u;
+        ui.menu = 0; song.sel = 1; go_home(); frames(2);
+        preset_pos(&total0);
+        hslot(0, "MEUPAD", SMP_KIND_INST);
+        hslot(2, "MYKIT", SMP_KIND_KIT);
+        hslot(3, "OLD", 0);
+        preset_pos(&total1);
+        e = base_at(total1 - 2u, &k);
+        ok &= total1 == total0 + 2u && e == BASE_SMP && k == 0u;
+        e = base_at(total1 - 1u, &k);
+        ok &= e == BASE_SMP && k == 3u;
+        for (k = 0; k < NPAGES; k++) if (!strcmp(PAGES[k].title, "PRESETS")) break;
+        open_family(PAGES[k].fam); ui.page = (uint8_t)k; ui.fam_last[PAGES[k].fam] = (uint8_t)k; page_entered();
+        preset_go(0); frames(2);
+        encs[panel.enc[EN_PRESET]] = -2; frames(4);   /* PRESETS from the first sound back two: past USR4 (the last) to USR1 */
+        cur = preset_pos(&total1);
+        trk_short_name(1, nm);
+        ok &= cur == total1 - 2u && trk[1].eng_req == ENGI_SAMPLE && trk[1].p[P_E0] == SMP_NSETS && trk[1].p[P_SUS] == 127 &&
+              trk[1].p[P_ED_FX] == 0 && !strcmp(nm, "MEUPAD");
+        ui.force = 1; frame(); ppm("page-presets-sample");
+        check(ok, "1.0.2: your samples close the PRESETS list (an instrument, an unmarked slot; not a kit), SAMPLE on the slot, its name");
+        encs[panel.enc[EN_K4]] = 1; frames(2);       /* a favourite too */
+        ok = fav[0] == (FAV_SMP | 0u) && preset_at(0, &k) == BASE_SMP && k == 0u;
+        encs[panel.enc[EN_K4]] = -1; frames(2);
+        ok &= fav[0] == FAV_NONE;
+        ok &= preset_go_to(&trk[2], base_total() - 1u) == 0 && trk[2].eng_req == ENGI_SAMPLE && trk[2].p[P_E0] == SMP_NSETS + 3;
+        trk_short_name(2, nm);
+        ok &= !strcmp(nm, "OLD");
+        TDRUM->p[P_E0] = (int16_t)(DRUM_USR - 1u);    /* the kit before USR1: up one is USR2 (USR1 an instrument) */
+        ok &= drum_kit_step(1) == (int16_t)(DRUM_USR + 1u);
+        TDRUM->p[P_E0] = (int16_t)(DRUM_USR + 1u);
+        ok &= drum_kit_step(-1) == (int16_t)(DRUM_USR - 1u) && drum_kit_step(3) == (int16_t)DRUM_PAIR;   /* USR3 (a kit), USR4
+                                                                                                         * (unmarked), USR3+4 */
+        hslot(3, "LEAD", SMP_KIND_INST);              /* USR4 an instrument: USR3+4 goes too */
+        TDRUM->p[P_E0] = (int16_t)(DRUM_USR + 2u);
+        ok &= drum_kit_step(1) == (int16_t)DRUM_SYN && drum_kit_step(-100) == 0 && drum_kit_step(100) == (int16_t)(DRUM_KITS - 1u);
+        hslot(0, "MEUPAD", SMP_KIND_KIT);             /* USR1 written again as a kit: out of the list, the track named as before */
+        preset_pos(&total1);
+        trk_short_name(1, nm);
+        ok &= total1 == total0 + 1u && smp_of(&trk[1]) == SMP_USER_SLOTS && !strcmp(nm, SMP_PRESET_TABLE[0].name);
+        check(ok, "1.0.2: a sample slot as a favourite and by Program Change; the KIT knob steps over instruments (USR3+4 too)");
+        for (k = 0; k < SMP_USER_SLOTS; k++) hslot(k, 0, 0);
+        set_engine_of(&trk[1], e1); apply_preset_to(&trk[1], p1);
+        set_engine_of(&trk[2], e2); apply_preset_to(&trk[2], p2);
+        TDRUM->p[P_E0] = kit0;
         go_home(); frames(2);
     }
     {   /* 2.7: the favourites in the settings' side record (after the theme): kept; a 2.7 beta's record (the theme

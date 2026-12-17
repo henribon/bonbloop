@@ -1823,7 +1823,7 @@ function fmtValue(d, v) {
 /* ---------------------------------------------------------- user samples --- */
 /* A port of tools/sampleio.py (read_any_wav, resample, to_int16, ima_encode, user_slot),
    byte for byte: web/test_web.mjs compares them. */
-const SMP = { SLOT_SIZE: 0x14000, DATA_OFF: 512, RATE: 22050, HDR_LEN: 32 + 16 * 28, MAX_ZONES: 16 };
+const SMP = { SLOT_SIZE: 0x14000, DATA_OFF: 512, RATE: 22050, HDR_LEN: 32 + 16 * 28, MAX_ZONES: 16, KIT: 1, INST: 2 };
 SMP.MAX_DATA = SMP.SLOT_SIZE - SMP.DATA_OFF;
 
 /* groups of up to 7 bytes, each preceded by their top bits */
@@ -2027,8 +2027,10 @@ const LOOP = {
   },
 };
 
-/* zones: [{s: Int16Array (22050 Hz), root, lo?, hi?, loop?, ls?, le?}] -> {hdr (480 B), data, zones} (sampleio.user_slot) */
-function buildSlot(name, zonesIn) {
+/* zones: [{s: Int16Array (22050 Hz), root, lo?, hi?, loop?, ls?, le?}] -> {hdr (480 B), data, zones} (sampleio.user_slot).
+   kind (BONBLOOP 1.0.2, the header's byte 7): SMP.KIT the DRUM KIT page's (the drum track's KIT list only), SMP.INST the
+   Samples page's and CHOP's (the synth tracks' PRESETS list only), 0 neither (both lists, as before) */
+function buildSlot(name, zonesIn, kind = 0) {
   const zones = [], parts = [];
   let len = 0;
   for (const z of zonesIn) {
@@ -2055,6 +2057,7 @@ function buildSlot(name, zonesIn) {
   v.setUint32(0, 0x504D5346, true);
   v.setUint16(4, 1, true);
   hdr[6] = zones.length;
+  hdr[7] = kind;
   const nm = String(name).toUpperCase().replace(/[^\x20-\x7E]/g, "").slice(0, 8);
   for (let i = 0; i < nm.length; i++) hdr[8 + i] = nm.charCodeAt(i);
   v.setUint32(16, len, true);
@@ -8251,7 +8254,7 @@ async function kitSend() {
       continue;
     }
     const sub = kitDraft.pads.map((p, l) => (parts[j].includes(l) ? p : null));
-    done = await smpUpload(k, kitProg(), false, { name: kitDraft.name || "KIT", files: kitZones(sub) });
+    done = await smpUpload(k, kitProg(), false, { name: kitDraft.name || "KIT", files: kitZones(sub), kind: SMP.KIT });
   }
   if (kitProg()) kitProg().hidden = true;
   renderKits();
@@ -8278,10 +8281,11 @@ function kitZip() {
 
 async function smpInfo() { dev.smp = parse[CMD.SMP_INFO](await rq(req.smpInfo())); }
 
-async function smpUpload(k, prog, ask = true, d = smpDraft[k]) {   /* (d: the DRUM KIT page's own, not the Samples draft) */
+async function smpUpload(k, prog, ask = true, d = smpDraft[k]) {   /* (d: the DRUM KIT page's own, not the Samples draft;
+                                                                     d.kind: SMP.KIT from there, else an instrument) */
   let built, done = false;
   try { built = buildSlot(d.name, d.files.map((f) => ({ s: withGain(f.s, f.gain), root: f.root, lo: f.lo, hi: f.hi,
-    loop: f.loop || 0, ls: f.ls, le: f.le }))); }
+    loop: f.loop || 0, ls: f.ls, le: f.le })), d.kind || SMP.INST); }
   catch (e) { sayK("smpFail", e.message); return false; }
   if (ask && !confirm(t("confirmUpload").replace("{n}", k + 1))) return false;
   const { hdr, data } = built;

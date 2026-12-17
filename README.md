@@ -10,7 +10,7 @@ own.
 **[Install from the browser](https://bonbap.com.br/bonbloop/)** (Chrome or Edge, the FM-1 on USB) ·
 **[Guia completo em português](BONBLOOP.md)** · [Web editor](https://bonbap.com.br/bonbloop/webapp/editor/)
 
-> **Version 1.0.1** ([release notes](../../releases/tag/v1.0.1)); 1.0 was the first official release. Custom firmware
+> **Version 1.0.2** ([release notes](../../releases/tag/v1.0.2)); 1.0 was the first official release. Custom firmware
 > is installed at your own risk, with no warranty.
 
 ---
